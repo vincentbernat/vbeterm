@@ -29,6 +29,9 @@
 #include <gdk/gdkx.h>
 #include <X11/Xlib.h>
 #endif
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 
 static void
 set_font_size(VteTerminal *terminal, gint delta)
@@ -274,10 +277,11 @@ command_line(GApplication *app, GApplicationCommandLine *cmdline, gpointer user_
 	gtk_widget_set_visual(window, gdk_screen_get_rgba_visual(gtk_widget_get_screen(window)));
 	g_object_set(gtk_settings_get_default(), "gtk-xft-rgba", "none", NULL);
 
-#ifdef GDK_WINDOWING_X11
-	/* Set WMCLASS */
 	g_variant_dict_lookup(options, "class", "&s", &class);
 	g_variant_dict_lookup(options, "name", "&s", &name);
+
+#ifdef GDK_WINDOWING_X11
+	/* Set WMCLASS */
 	if (class != NULL || name != NULL) {
 		gtk_widget_realize(GTK_WIDGET(window));
 
@@ -300,6 +304,16 @@ command_line(GApplication *app, GApplicationCommandLine *cmdline, gpointer user_
 #endif
 
 	gtk_widget_show_all(window);
+
+#ifdef GDK_WINDOWING_WAYLAND
+	/* Set app_id */
+	if (name != NULL) {
+		GdkWindow *gwindow = gtk_widget_get_window(window);
+		if (GDK_IS_WAYLAND_WINDOW(gwindow))
+			gdk_wayland_window_set_application_id(gwindow, name);
+	}
+#endif
+
 	gtk_window_set_focus(GTK_WINDOW(window), terminal);
 
 	/* Only return when the window is closed */
